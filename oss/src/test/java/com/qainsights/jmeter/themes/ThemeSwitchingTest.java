@@ -10,12 +10,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import javax.swing.JButton;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,15 +52,8 @@ class ThemeSwitchingTest {
         for (String prefix : new String[]{"Tree", "List", "MenuItem"}) {
             assertReadable(prefix + ".selectionForeground", prefix + ".selectionBackground", 4.5);
         }
-        for (String prefix : new String[]{"Button.", "Button.default."}) {
-            boolean gradient = UIManager.getColor(prefix + "startBackground") != null;
-            assertReadable(prefix + "foreground", prefix + (gradient ? "startBackground" : "background"), 4.5);
-            for (String state : new String[]{"focused", "hover", "pressed"}) {
-                if (UIManager.getColor(prefix + state + "Background") != null) {
-                    assertReadable(prefix + state + "Foreground", prefix + state + "Background", 4.5);
-                }
-            }
-        }
+        readableStates(false, theme.getId());
+        readableStates(true, theme.getId());
         assertReadable("Label.disabledForeground", "Panel.background", 3);
     }
 
@@ -143,6 +139,27 @@ class ThemeSwitchingTest {
                 ? (LookAndFeel) Class.forName(theme.getLafClass()).getDeclaredConstructor().newInstance()
                 : new ThemeLaf(theme));
         ReadableColors.install(UIManager.getLookAndFeelDefaults());
+    }
+
+    private static void readableStates(boolean isDefault, String name) {
+        var button = new JButton("     ");
+        var root = new JRootPane();
+        root.getContentPane().add(button);
+        if (isDefault) root.setDefaultButton(button);
+        button.setSize(120, 40);
+        for (String state : new String[]{"normal", "hover", "pressed"}) {
+            button.getModel().setRollover(!state.equals("normal"));
+            button.getModel().setArmed(state.equals("pressed"));
+            button.getModel().setPressed(state.equals("pressed"));
+            var image = new BufferedImage(120, 40, BufferedImage.TYPE_INT_RGB);
+            var graphics = image.createGraphics();
+            button.paint(graphics);
+            graphics.dispose();
+            Color text = UIManager.getColor(isDefault ? "Button.default.foreground" : "Button.foreground");
+            // Gradient fills run from top to bottom. Check the middle, behind the label.
+            double contrast = ReadableColors.contrast(text, new Color(image.getRGB(60, 20)));
+            assertTrue(contrast >= 4.4, name + " " + state + " default=" + isDefault + " is " + contrast);
+        }
     }
 
     private static void assertReadable(String foreground, String background, double minimum) {

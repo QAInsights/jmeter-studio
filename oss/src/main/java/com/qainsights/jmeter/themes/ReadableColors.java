@@ -1,5 +1,7 @@
 package com.qainsights.jmeter.themes;
 
+import com.formdev.flatlaf.ui.FlatUIUtils;
+
 import javax.swing.UIDefaults;
 import javax.swing.plaf.ColorUIResource;
 import java.awt.Color;
@@ -39,13 +41,25 @@ final class ReadableColors {
             fill = ui.getColor(prefix + "background");
         }
         lift(ui, prefix + "foreground", fill, TEXT);
+        Color text = ui.getColor(prefix + "foreground");
+        if (fill == null || text == null) {
+            return;
+        }
+        Color away = contrast(text, Color.BLACK) > contrast(text, Color.WHITE) ? Color.BLACK : Color.WHITE;
         for (String state : new String[]{"focused", "hover", "pressed"}) {
-            Color background = ui.getColor(prefix + state + "Background");
-            String key = prefix + state + "Foreground";
-            if (background != null && ui.getColor(key) == null) {
-                ui.put(key, ui.getColor(prefix + "foreground"));
+            Color raw = ui.getColor(prefix + state + "Background");
+            if (raw == null) {
+                continue;
             }
-            lift(ui, key, background, TEXT);
+            // FlatLaf derives state colors from the painted fill, so the raw value is not what shows.
+            Color painted = FlatUIUtils.deriveColor(raw, fill);
+            Color candidate = painted;
+            for (int step = 1; step <= 20 && contrast(text, candidate) < TEXT; step++) {
+                candidate = blend(painted, away, step / 20f);
+            }
+            if (candidate != painted) {
+                ui.put(prefix + state + "Background", new ColorUIResource(candidate));
+            }
         }
     }
 
