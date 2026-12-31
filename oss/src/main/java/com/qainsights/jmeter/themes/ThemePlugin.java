@@ -13,6 +13,8 @@ import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import java.awt.Component;
+import java.awt.Container;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -104,6 +106,8 @@ public class ThemePlugin implements MenuCreator {
         }
 
         showMenuWhenUsable();
+        // JMeter adds this menu, and the divider above it, after this method returns.
+        SwingUtilities.invokeLater(this::showMenuWhenUsable);
         if (ThemeManager.getAvailableThemes().values().stream().noneMatch(ThemeDescriptor::isPro)) {
             return themeMenu;
         }
@@ -127,6 +131,33 @@ public class ThemePlugin implements MenuCreator {
     private void showMenuWhenUsable() {
         if (themeMenu != null) {
             themeMenu.setVisible(!ThemeManager.isEnhancedUiActive());
+            showDividerWhenNeeded();
+        }
+    }
+
+    /** JMeter puts one divider above all plugin items, which would be left at the end when this menu is hidden. */
+    private void showDividerWhenNeeded() {
+        Container options = themeMenu.getParent();
+        if (options == null) {
+            return;
+        }
+        JSeparator divider = null;
+        boolean needed = false;
+        boolean passedMenu = false;
+        for (Component child : options.getComponents()) {
+            if (child instanceof JSeparator separator) {
+                if (passedMenu) {
+                    break;
+                }
+                divider = separator;
+                needed = false;
+            } else {
+                needed |= child.isVisible();
+                passedMenu |= child == themeMenu;
+            }
+        }
+        if (divider != null) {
+            divider.setVisible(needed);
         }
     }
 
