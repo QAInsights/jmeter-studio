@@ -1,0 +1,69 @@
+package com.qainsights.jmeter.themes;
+
+import javax.swing.UIDefaults;
+import javax.swing.plaf.ColorUIResource;
+import java.awt.Color;
+
+/** Lifts theme text that is too faint to read against its own background. */
+final class ReadableColors {
+    private static final double TEXT = 4.5;
+    private static final double DISABLED = 3;
+
+    private ReadableColors() {
+    }
+
+    static void install(UIDefaults ui) {
+        Color panel = ui.getColor("Panel.background");
+        for (String prefix : new String[]{"Label", "Tree", "Table", "TableHeader", "List", "MenuBar", "Menu", "MenuItem",
+                "Button", "ToggleButton", "CheckBox", "RadioButton", "ComboBox", "TextField", "TextArea", "TextPane",
+                "EditorPane", "TabbedPane", "ToolTip"}) {
+            Color background = ui.getColor(prefix + ".background");
+            if (background == null) {
+                background = panel;
+            }
+            lift(ui, prefix + ".foreground", background, TEXT);
+            lift(ui, prefix + ".disabledForeground", background, DISABLED);
+            lift(ui, prefix + ".disabledText", background, DISABLED);
+            lift(ui, prefix + ".inactiveForeground", background, DISABLED);
+            lift(ui, prefix + ".acceleratorForeground", background, DISABLED);
+            lift(ui, prefix + ".selectionForeground", ui.getColor(prefix + ".selectionBackground"), TEXT);
+        }
+        lift(ui, "Button.default.foreground", ui.getColor("Button.default.background"), TEXT);
+    }
+
+    private static void lift(UIDefaults ui, String key, Color background, double minimum) {
+        Color color = ui.getColor(key);
+        if (color == null || background == null) {
+            return;
+        }
+        Color target = contrast(Color.WHITE, background) >= contrast(Color.BLACK, background) ? Color.WHITE : Color.BLACK;
+        Color candidate = color;
+        for (int step = 1; step <= 20 && contrast(candidate, background) < minimum; step++) {
+            candidate = blend(color, target, step / 20f);
+        }
+        if (candidate != color) {
+            ui.put(key, new ColorUIResource(candidate));
+        }
+    }
+
+    private static Color blend(Color from, Color to, float amount) {
+        return new Color(Math.round(from.getRed() + (to.getRed() - from.getRed()) * amount),
+                Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * amount),
+                Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * amount));
+    }
+
+    static double contrast(Color a, Color b) {
+        double first = luminance(a);
+        double second = luminance(b);
+        return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }
+
+    private static double luminance(Color color) {
+        return 0.2126 * channel(color.getRed()) + 0.7152 * channel(color.getGreen()) + 0.0722 * channel(color.getBlue());
+    }
+
+    private static double channel(int value) {
+        double c = value / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+}

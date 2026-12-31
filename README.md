@@ -11,6 +11,7 @@ A modern, extensible theme engine for Apache JMeter featuring both dark and ligh
 - **Custom Icon Sets**: Professionally designed icons for both themes
 - **Seamless Integration**: Works as a JMeter plugin with easy theme switching
 - **Persistent Preferences**: Your theme choice is saved across JMeter sessions
+- **Works with Feather Wand**: [Feather Wand](https://github.com/QAInsights/jmeter-ai) Enhanced UI includes these themes under **Appearance**. While Enhanced UI is on, it controls the JMeter theme and JMeter Studio steps aside.
 
 ## Requirements
 

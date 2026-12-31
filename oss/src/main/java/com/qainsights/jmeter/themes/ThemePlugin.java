@@ -10,7 +10,11 @@ import javax.swing.JOptionPane;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
 import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
+import javax.swing.SwingUtilities;
 import java.awt.event.ActionEvent;
+import java.util.HashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +30,7 @@ public class ThemePlugin implements MenuCreator {
     private static final Logger logger = LoggerFactory.getLogger(ThemePlugin.class);
     private static final String THEME_PREFIX = "JMeter Studio";
     private JMenu themeMenu;
+    private final Map<String, JRadioButtonMenuItem> themeItems = new HashMap<>();
 
     // Static initializer to set icon properties BEFORE JMeter loads icons
     static {
@@ -34,7 +39,7 @@ public class ThemePlugin implements MenuCreator {
     }
 
     public ThemePlugin() {
-        javax.swing.SwingUtilities.invokeLater(() -> {
+        SwingUtilities.invokeLater(() -> {
             ThemeManager.applyStartupTheme();
         });
     }
@@ -68,8 +73,10 @@ public class ThemePlugin implements MenuCreator {
 
         JRadioButtonMenuItem restoreItem = new JRadioButtonMenuItem("Restore Default");
         restoreItem.setSelected("default".equals(activeThemeId));
-        restoreItem.addActionListener(e -> onRestoreDefault());
+        restoreItem.addActionListener(e -> SwingUtilities.invokeLater(this::onRestoreDefault));
         group.add(restoreItem);
+        themeItems.clear();
+        themeItems.put("default", restoreItem);
         themeMenu.add(restoreItem);
 
         themeMenu.add(new JSeparator());
@@ -82,8 +89,9 @@ public class ThemePlugin implements MenuCreator {
 
             JRadioButtonMenuItem item = new JRadioButtonMenuItem(label);
             item.setSelected(descriptor.getId().equals(activeThemeId));
-            item.addActionListener(e -> onThemeSelected(descriptor));
+            item.addActionListener(e -> SwingUtilities.invokeLater(() -> onThemeSelected(descriptor)));
             group.add(item);
+            themeItems.put(descriptor.getId(), item);
             themeMenu.add(item);
         }
 
@@ -103,8 +111,33 @@ public class ThemePlugin implements MenuCreator {
         return themeMenu;
     }
 
+    private void showActiveTheme() {
+        JRadioButtonMenuItem active = themeItems.get(ThemeManager.getActiveThemeId());
+        if (active != null) {
+            active.setSelected(true);
+        }
+    }
+
+    /** Both products restyle all of JMeter, so only one can be in charge at a time. */
+    private boolean enhancedUiIsActive() {
+        if (!ThemeManager.isEnhancedUiActive()) {
+            return false;
+        }
+        showActiveTheme();
+        JOptionPane.showMessageDialog(null,
+                "Feather Wand Enhanced UI is on and controls the JMeter theme.\n"
+                + "Choose a theme in Appearance, or turn off Enhanced UI to use JMeter Studio.",
+                THEME_PREFIX, JOptionPane.INFORMATION_MESSAGE);
+        return true;
+    }
+
     private void onThemeSelected(ThemeDescriptor descriptor) {
+        closeMenu();
+        if (enhancedUiIsActive()) {
+            return;
+        }
         if (descriptor.isPro() && !LicenseGuard.isProLicensed()) {
+            showActiveTheme();
             JOptionPane.showMessageDialog(null,
                     "'" + descriptor.getDisplayName() + "' is a premium theme.\n"
                     + "Please purchase a JMeter Studio Pro license to unlock it.\n"
@@ -117,6 +150,8 @@ public class ThemePlugin implements MenuCreator {
         boolean applied = ThemeManager.applyTheme(descriptor.getId());
         if (applied) {
             promptRestart(String.format("%s Theme '%s' has been applied.", THEME_PREFIX, descriptor.getDisplayName()));
+        } else {
+            showActiveTheme();
         }
     }
 
@@ -150,7 +185,19 @@ public class ThemePlugin implements MenuCreator {
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
+    /**
+     * Replacing the look and feel while a menu is open leaves it on screen with a stuck highlight.
+     * Menu actions therefore run after the click has finished.
+     */
+    private static void closeMenu() {
+        MenuSelectionManager.defaultManager().clearSelectedPath();
+    }
+
     private void onRestoreDefault() {
+        closeMenu();
+        if (enhancedUiIsActive()) {
+            return;
+        }
         ThemeManager.restoreDefault();
         promptRestart("Default JMeter theme restored.");
     }

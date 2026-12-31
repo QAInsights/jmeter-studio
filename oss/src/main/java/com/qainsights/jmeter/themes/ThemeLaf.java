@@ -66,6 +66,8 @@ public class ThemeLaf extends FlatPropertiesLaf {
                 logger.error("{} Error loading theme properties: {}", THEME_PREFIX, e.getMessage());
             }
         }
+        // Without a base, FlatLaf fills every key the theme omits from its light theme.
+        props.putIfAbsent("@baseTheme", descriptor.isDark() ? "dark" : "light");
         return props;
     }
 }

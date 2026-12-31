@@ -14,9 +14,29 @@
 
     <modules>
         <module>oss</module>
-        <module>pro</module>
-        <module>license-gen</module>
     </modules>
+
+    <!-- The private modules are absent from the public repository. -->
+    <profiles>
+        <profile>
+            <id>pro</id>
+            <activation>
+                <file><exists>${basedir}/pro/pom.xml</exists></file>
+            </activation>
+            <modules>
+                <module>pro</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>license-gen</id>
+            <activation>
+                <file><exists>${basedir}/license-gen/pom.xml</exists></file>
+            </activation>
+            <modules>
+                <module>license-gen</module>
+            </modules>
+        </profile>
+    </profiles>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
