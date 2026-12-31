@@ -12,6 +12,7 @@ import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import java.awt.Color;
+import java.awt.Component;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -170,7 +171,15 @@ class ThemePluginTest {
         AtomicReference<JMenuItem> menu = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() ->
                 menu.set(plugin.getMenuItemsAtLocation(MenuCreator.MENU_LOCATION.OPTIONS)[0]));
+        JMenu options = new JMenu("Options");
+        SwingUtilities.invokeAndWait(() -> {
+            options.add(new JMenuItem("Zoom Out"));
+            options.addSeparator();
+            options.add(menu.get());
+        });
+        Component divider = options.getMenuComponent(1);
         assertTrue(menu.get().isVisible());
+        assertTrue(divider.isVisible());
         try {
             SwingUtilities.invokeAndWait(() -> {
                 switchLookAndFeel();
@@ -178,6 +187,7 @@ class ThemePluginTest {
             });
             SwingUtilities.invokeAndWait(() -> { });
             assertFalse(menu.get().isVisible());
+            assertFalse(divider.isVisible());
         } finally {
             SwingUtilities.invokeAndWait(() -> {
                 UIManager.put("FeatherWand.accent", null);
@@ -186,6 +196,7 @@ class ThemePluginTest {
         }
         SwingUtilities.invokeAndWait(() -> { });
         assertTrue(menu.get().isVisible());
+        assertTrue(divider.isVisible());
     }
 
     private static void switchLookAndFeel() {
