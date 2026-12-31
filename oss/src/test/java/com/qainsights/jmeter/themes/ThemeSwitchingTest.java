@@ -136,6 +136,17 @@ class ThemeSwitchingTest {
     }
 
     @Test
+    void disabledCheckmarksStayVisible() throws Exception {
+        ThemeManager.initialize();
+        for (ThemeDescriptor theme : ThemeManager.getAvailableThemes().values()) {
+            activate(theme);
+            double contrast = ReadableColors.contrast(UIManager.getColor("CheckBox.icon.disabledCheckmarkColor"),
+                    ReadableColors.disabledCheckedFill(UIManager.getDefaults()));
+            assertTrue(contrast >= 2.4, theme.getId() + " disabled checkmark is " + contrast);
+        }
+    }
+
+    @Test
     void menuShortcutsAreReadable() throws Exception {
         ThemeManager.initialize();
         for (ThemeDescriptor theme : ThemeManager.getAvailableThemes().values()) {

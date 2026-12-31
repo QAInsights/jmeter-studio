@@ -34,8 +34,14 @@ final class ReadableColors {
             lift(ui, prefix + ".acceleratorForeground", ui.getColor("PopupMenu.background"), TEXT);
             lift(ui, prefix + ".acceleratorSelectionForeground", ui.getColor(prefix + ".selectionBackground"), TEXT);
         }
+        lift(ui, "CheckBox.icon.disabledCheckmarkColor", disabledCheckedFill(ui), DISABLED);
         button(ui, "Button.");
         button(ui, "Button.default.");
+    }
+
+    static Color disabledCheckedFill(UIDefaults ui) {
+        Color fill = ui.getColor("CheckBox.icon.disabledSelectedBackground");
+        return fill != null ? fill : ui.getColor("CheckBox.icon.disabledBackground");
     }
 
     private static void button(UIDefaults ui, String prefix) {
