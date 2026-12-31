@@ -84,6 +84,11 @@ public class ThemePlugin implements MenuCreator {
 
         themeMenu.add(new JSeparator());
 
+        // JMeter's Metal menus do not scroll, so one long list would run off a short screen.
+        JMenu lightMenu = new JMenu("Light Themes");
+        JMenu darkMenu = new JMenu("Dark Themes");
+        themeMenu.add(lightMenu);
+        themeMenu.add(darkMenu);
         for (ThemeDescriptor descriptor : ThemeManager.getAvailableThemes().values()) {
             String label = descriptor.getDisplayName();
             if (descriptor.isPro()) {
@@ -95,7 +100,7 @@ public class ThemePlugin implements MenuCreator {
             item.addActionListener(e -> SwingUtilities.invokeLater(() -> onThemeSelected(descriptor)));
             group.add(item);
             themeItems.put(descriptor.getId(), item);
-            themeMenu.add(item);
+            (descriptor.isDark() ? darkMenu : lightMenu).add(item);
         }
 
         showMenuWhenUsable();

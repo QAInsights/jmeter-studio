@@ -51,7 +51,7 @@ mvn clean package -DskipTests
 
 1. Open JMeter
 2. Go to **Options** → **JMeter Studio**
-3. Select your desired theme (e.g., **Aura Dark**, **Aura Light**, etc.)
+3. Open **Light Themes** or **Dark Themes** and select a theme
 4. The theme is applied immediately. You do not need to restart JMeter.
 
 When Feather Wand Enhanced UI is on, this menu is hidden. Choose a theme in **Enhanced UI** → **Appearance** instead.
