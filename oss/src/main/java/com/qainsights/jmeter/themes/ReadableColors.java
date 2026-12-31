@@ -27,8 +27,12 @@ final class ReadableColors {
             lift(ui, prefix + ".disabledForeground", background, DISABLED);
             lift(ui, prefix + ".disabledText", background, DISABLED);
             lift(ui, prefix + ".inactiveForeground", background, DISABLED);
-            lift(ui, prefix + ".acceleratorForeground", background, DISABLED);
             lift(ui, prefix + ".selectionForeground", ui.getColor(prefix + ".selectionBackground"), TEXT);
+        }
+        for (String prefix : new String[]{"Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+            // The open menu shows through its items, so shortcuts are painted on the popup.
+            lift(ui, prefix + ".acceleratorForeground", ui.getColor("PopupMenu.background"), TEXT);
+            lift(ui, prefix + ".acceleratorSelectionForeground", ui.getColor(prefix + ".selectionBackground"), TEXT);
         }
         button(ui, "Button.");
         button(ui, "Button.default.");

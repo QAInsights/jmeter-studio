@@ -136,6 +136,16 @@ class ThemeSwitchingTest {
     }
 
     @Test
+    void menuShortcutsAreReadable() throws Exception {
+        ThemeManager.initialize();
+        for (ThemeDescriptor theme : ThemeManager.getAvailableThemes().values()) {
+            activate(theme);
+            assertReadable("MenuItem.acceleratorForeground", "PopupMenu.background", 4.4);
+            assertReadable("MenuItem.acceleratorSelectionForeground", "MenuItem.selectionBackground", 4.4);
+        }
+    }
+
+    @Test
     void focusedCheckboxesKeepTheirFill() throws Exception {
         ThemeManager.initialize();
         for (ThemeDescriptor theme : ThemeManager.getAvailableThemes().values()) {
