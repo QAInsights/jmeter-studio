@@ -1,5 +1,15 @@
 # JMeter Studio
 
+> [!IMPORTANT]
+> **JMeter Studio is retired.** All of its themes, including the former Pro ones, are now free in [Feather Wand](https://github.com/QAInsights/jmeter-ai). This repository gets no further updates or fixes.
+>
+> **To switch:**
+> 1. Close JMeter and delete `jmeter-studio-oss-*.jar` from `lib/ext`.
+> 2. Install a [Feather Wand release](https://github.com/QAInsights/jmeter-ai/releases) newer than 4.2.2.
+> 3. In Feather Wand's Settings, turn on **Enhanced UI**, then click **Appearance...** and pick a theme.
+>
+> The themes need Enhanced UI to be on, and they use Feather Wand's icons instead of the JMeter Studio icon sets.
+
 A modern, extensible theme engine for Apache JMeter featuring both dark and light themes with custom icon sets.
 
 ![JMeter Studio](./images/JMeter-Studio.png)
