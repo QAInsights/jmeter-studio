@@ -28,7 +28,25 @@ final class ReadableColors {
             lift(ui, prefix + ".acceleratorForeground", background, DISABLED);
             lift(ui, prefix + ".selectionForeground", ui.getColor(prefix + ".selectionBackground"), TEXT);
         }
-        lift(ui, "Button.default.foreground", ui.getColor("Button.default.background"), TEXT);
+        button(ui, "Button.");
+        button(ui, "Button.default.");
+    }
+
+    private static void button(UIDefaults ui, String prefix) {
+        // FlatLaf paints the start and end colors instead of the background when a theme sets them.
+        Color fill = ui.getColor(prefix + "startBackground");
+        if (fill == null) {
+            fill = ui.getColor(prefix + "background");
+        }
+        lift(ui, prefix + "foreground", fill, TEXT);
+        for (String state : new String[]{"focused", "hover", "pressed"}) {
+            Color background = ui.getColor(prefix + state + "Background");
+            String key = prefix + state + "Foreground";
+            if (background != null && ui.getColor(key) == null) {
+                ui.put(key, ui.getColor(prefix + "foreground"));
+            }
+            lift(ui, key, background, TEXT);
+        }
     }
 
     private static void lift(UIDefaults ui, String key, Color background, double minimum) {

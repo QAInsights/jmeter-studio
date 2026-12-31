@@ -1,5 +1,6 @@
 package com.qainsights.jmeter.themes;
 
+import org.apache.jmeter.gui.util.JSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import javax.swing.JPanel;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -47,7 +49,15 @@ class ThemeSwitchingTest {
         for (String prefix : new String[]{"Tree", "List", "MenuItem"}) {
             assertReadable(prefix + ".selectionForeground", prefix + ".selectionBackground", 4.5);
         }
-        assertReadable("Button.default.foreground", "Button.default.background", 4.5);
+        for (String prefix : new String[]{"Button.", "Button.default."}) {
+            boolean gradient = UIManager.getColor(prefix + "startBackground") != null;
+            assertReadable(prefix + "foreground", prefix + (gradient ? "startBackground" : "background"), 4.5);
+            for (String state : new String[]{"focused", "hover", "pressed"}) {
+                if (UIManager.getColor(prefix + state + "Background") != null) {
+                    assertReadable(prefix + state + "Foreground", prefix + state + "Background", 4.5);
+                }
+            }
+        }
         assertReadable("Label.disabledForeground", "Panel.background", 3);
     }
 
@@ -68,6 +78,28 @@ class ThemeSwitchingTest {
         }
         assertTrue(ReadableColors.contrast(editor.getSelectionColor(), editor.getBackground()) >= 1.5);
         assertTrue(ReadableColors.contrast(editor.getSelectedTextColor(), editor.getSelectionColor()) >= 4.5);
+    }
+
+    @Test
+    void keepsTheThemeWhenJMeterMovesAnEditor() throws Exception {
+        ThemeManager.initialize();
+        activate(ThemeManager.getTheme("aura-dark"));
+        EditorThemes.install(true);
+        try {
+            Color[] line = new Color[1];
+            SwingUtilities.invokeAndWait(() -> {
+                JSyntaxTextArea editor = JSyntaxTextArea.getInstance(5, 20);
+                new JPanel().add(editor);
+                SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(
+                        () -> line[0] = editor.getCurrentLineHighlightColor())));
+            });
+            for (int turn = 0; turn < 4; turn++) {
+                SwingUtilities.invokeAndWait(() -> { });
+            }
+            assertEquals(UIManager.getColor("Panel.background"), line[0]);
+        } finally {
+            EditorThemes.uninstall();
+        }
     }
 
     @Test

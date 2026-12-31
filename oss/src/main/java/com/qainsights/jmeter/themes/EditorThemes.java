@@ -35,7 +35,8 @@ final class EditorThemes {
     private static final AWTEventListener SHOWN = event -> {
         if (event instanceof HierarchyEvent change && event.getSource() instanceof RSyntaxTextArea editor
                 && (change.getChangeFlags() & (HierarchyEvent.PARENT_CHANGED | HierarchyEvent.SHOWING_CHANGED)) != 0) {
-            later(editor);
+            // This runs before the editor's own listener, which queues JMeter's syntax theme. Queue behind it.
+            SwingUtilities.invokeLater(() -> later(editor));
         }
     };
 
@@ -75,7 +76,6 @@ final class EditorThemes {
         }
     }
 
-    // JMeter applies its own syntax theme from the same events. Run after it.
     static void later(RSyntaxTextArea editor) {
         SwingUtilities.invokeLater(() -> {
             // JMeter's own menu and Feather Wand can replace the look and feel without telling Studio.
