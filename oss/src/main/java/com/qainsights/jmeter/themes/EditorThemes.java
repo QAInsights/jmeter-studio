@@ -18,6 +18,7 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.HierarchyEvent;
+import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -29,6 +30,7 @@ final class EditorThemes {
     private static final Logger logger = LoggerFactory.getLogger(EditorThemes.class);
     private static boolean dark;
     private static boolean installed;
+    private static boolean applying;
     private static LookAndFeel studioLook;
 
     // Editors are created when an element is first opened, long after the theme is applied.
@@ -37,6 +39,13 @@ final class EditorThemes {
                 && (change.getChangeFlags() & (HierarchyEvent.PARENT_CHANGED | HierarchyEvent.SHOWING_CHANGED)) != 0) {
             // This runs before the editor's own listener, which queues JMeter's syntax theme. Queue behind it.
             SwingUtilities.invokeLater(() -> later(editor));
+        }
+    };
+
+    // JMeter also restores its own syntax theme when it refreshes an open form, for example before Save? opens.
+    private static final PropertyChangeListener REPLACED = event -> {
+        if (!applying) {
+            later((RSyntaxTextArea) event.getSource());
         }
     };
 
@@ -112,11 +121,16 @@ final class EditorThemes {
             theme.selectionFG = ReadableColors.text(
                     UIManager.getColor("TextArea.selectionForeground"), theme.selectionBG);
             // Theme.apply changes token fonts in place. Keep JMeter's shared scheme untouched.
+            applying = true;
             editor.setSyntaxScheme((SyntaxScheme) editor.getSyntaxScheme().clone());
             theme.apply(editor);
             editor.setForeground(foreground);
+            editor.removePropertyChangeListener(RSyntaxTextArea.SYNTAX_SCHEME_PROPERTY, REPLACED);
+            editor.addPropertyChangeListener(RSyntaxTextArea.SYNTAX_SCHEME_PROPERTY, REPLACED);
         } catch (IOException failure) {
             logger.warn("Could not load the editor theme", failure);
+        } finally {
+            applying = false;
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.qainsights.jmeter.themes;
 
 import org.apache.jmeter.gui.util.JSyntaxTextArea;
+import org.apache.jorphan.gui.JFactory;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
@@ -93,6 +94,25 @@ class ThemeSwitchingTest {
                 SwingUtilities.invokeAndWait(() -> { });
             }
             assertEquals(UIManager.getColor("Panel.background"), line[0]);
+        } finally {
+            EditorThemes.uninstall();
+        }
+    }
+
+    @Test
+    void keepsTheThemeWhenJMeterRefreshesAnOpenForm() throws Exception {
+        ThemeManager.initialize();
+        activate(ThemeManager.getTheme("aura-dark"));
+        EditorThemes.install(true);
+        try {
+            JSyntaxTextArea editor = JSyntaxTextArea.getInstance(5, 20);
+            SwingUtilities.invokeAndWait(() -> {
+                EditorThemes.apply(editor, true);
+                JFactory.updateUi(editor);
+                assertNotEquals(UIManager.getColor("Panel.background"), editor.getCurrentLineHighlightColor());
+            });
+            SwingUtilities.invokeAndWait(() -> { });
+            assertEquals(UIManager.getColor("Panel.background"), editor.getCurrentLineHighlightColor());
         } finally {
             EditorThemes.uninstall();
         }
