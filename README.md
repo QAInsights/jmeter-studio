@@ -8,9 +8,11 @@ A modern, extensible theme engine for Apache JMeter featuring both dark and ligh
 
 - **Aura Dark Theme**: A sleek dark theme with purple accents for comfortable low-light usage
 - **Aura Light Theme**: A clean light theme with purple accents for bright environments
+- **More Free Themes**: Catppuccin, Claude Code, Frost, Tokyo Night, Synthwave '84, Nord, Dracula and others
 - **Custom Icon Sets**: Professionally designed icons for both themes
 - **Seamless Integration**: Works as a JMeter plugin with easy theme switching
 - **Persistent Preferences**: Your theme choice is saved across JMeter sessions
+- **Works with Feather Wand**: [Feather Wand](https://github.com/QAInsights/jmeter-ai) Enhanced UI includes these themes under **Appearance**. While Enhanced UI is on, it controls the JMeter theme and JMeter Studio steps aside.
 
 ## Requirements
 
@@ -49,14 +51,15 @@ mvn clean package -DskipTests
 
 1. Open JMeter
 2. Go to **Options** → **JMeter Studio**
-3. Select your desired theme (e.g., **Aura Dark**, **Aura Light**, etc.)
-4. The theme will be applied immediately. For the best experience, we recommend restarting JMeter.
+3. Open **Light Themes** or **Dark Themes** and select a theme
+4. The theme is applied immediately. You do not need to restart JMeter.
+
+When Feather Wand Enhanced UI is on, this menu is hidden. Choose a theme in **Enhanced UI** → **Appearance** instead.
 
 ### Switching Back to Default
 
 1. Go to **Options** → **JMeter Studio** → **Restore Default**
 2. The original JMeter Look and Feel will be restored immediately.
-3. Restart JMeter to fully revert all session-based UI adjustments.
 
 ### Building
 

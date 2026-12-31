@@ -1,15 +1,28 @@
 package com.qainsights.jmeter.themes;
 
-import com.formdev.flatlaf.FlatLaf;
 import com.google.gson.Gson;
-import com.qainsights.jmeter.license.LicenseGuard;
 import com.google.gson.reflect.TypeToken;
-
-import javax.swing.SwingUtilities;
-
+import com.qainsights.jmeter.license.LicenseGuard;
+import org.apache.jmeter.gui.GUIFactory;
+import org.apache.jmeter.gui.GuiPackage;
+import org.apache.jmeter.gui.util.JMeterToolBar;
+import org.apache.jmeter.util.JMeterUtils;
+import org.apache.jmeter.util.LocaleChangeListener;
+import org.apache.jorphan.gui.JFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.AbstractButton;
+import javax.swing.ImageIcon;
+import javax.swing.JTextArea;
+import javax.swing.JToolBar;
+import javax.swing.LookAndFeel;
+import javax.swing.RootPaneContainer;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Window;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,9 +32,12 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 /**
@@ -48,7 +64,13 @@ public final class ThemeManager {
 
     private static boolean initialized = false;
 
-    private static String originalLafClassName = null;
+    private static final String DEFAULT_TREE_ICONS = "org/apache/jmeter/images/icon.properties";
+
+    private static LookAndFeel originalLaf;
+
+    private static String originalToolbarIcons;
+
+    private static String originalTreeIcons;
 
     private ThemeManager() {
     }
@@ -59,12 +81,10 @@ public final class ThemeManager {
         }
         initialized = true;
 
-        if (originalLafClassName == null) {
-            javax.swing.LookAndFeel currentLaf = javax.swing.UIManager.getLookAndFeel();
-            if (currentLaf != null) {
-                originalLafClassName = currentLaf.getClass().getName();
-                logger.info("{} Captured original LAF: {}", THEME_PREFIX, originalLafClassName);
-            }
+        originalLaf = UIManager.getLookAndFeel();
+        if (JMeterUtils.getJMeterProperties() != null) {
+            originalToolbarIcons = JMeterUtils.getProperty(JMETER_TOOLBAR_ICONS_PROP);
+            originalTreeIcons = JMeterUtils.getProperty(JMETER_TREE_ICONS_PROP);
         }
 
         Gson gson = new Gson();
@@ -86,6 +106,11 @@ public final class ThemeManager {
                     List<ThemeDescriptor> descriptors = gson.fromJson(reader, listType);
                     if (descriptors != null) {
                         for (ThemeDescriptor desc : descriptors) {
+                            ThemeDescriptor known = themes.get(desc.getId());
+                            if (desc.isPro() && known != null && !known.isPro()) {
+                                // An older Pro JAR still lists themes that are now free.
+                                continue;
+                            }
                             themes.put(desc.getId(), desc);
                             logger.info("{} Registered theme: {}", THEME_PREFIX, desc.getDisplayName());
                         }
@@ -115,414 +140,243 @@ public final class ThemeManager {
         String activeId = getActiveThemeId();
         return !DEFAULT_THEME.equals(activeId) && themes.containsKey(activeId);
     }
+
+    /** Feather Wand's Enhanced UI paints JMeter itself and offers these themes in its Appearance window. */
+    public static boolean isEnhancedUiActive() {
+        return UIManager.getColor("FeatherWand.accent") != null;
+    }
+
+    private static boolean enhancedUiStartsWithJMeter() {
+        if (isEnhancedUiActive()) {
+            return true;
+        }
+        if (!JMeterUtils.getPropDefault("jmeter.ai.ui.enhanced", false)) {
+            return false;
+        }
+        try {
+            Class.forName("org.qainsights.jmeter.ai.gui.desktop.EnhancedUi", false, ThemeManager.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException notInstalled) {
+            return false;
+        }
+    }
+
     public static boolean applyTheme(String themeId) {
         ThemeDescriptor descriptor = themes.get(themeId);
         if (descriptor == null) {
             logger.error("{} Theme not found: {}", THEME_PREFIX, themeId);
             return false;
         }
-
+        if (isEnhancedUiActive()) {
+            logger.warn("{} Enhanced UI is on. Theme '{}' was not applied.", THEME_PREFIX, themeId);
+            return false;
+        }
         try {
-            if (descriptor.isIJTheme()) {
-                applyIJTheme(descriptor);
-            } else {
-                ThemeLaf laf = new ThemeLaf(descriptor);
-                FlatLaf.setup(laf);
-            }
-
-            if (descriptor.getToolbarPropertiesPath() != null) {
-                setJMeterProperty(JMETER_TOOLBAR_ICONS_PROP, descriptor.getToolbarPropertiesPath());
-                logger.info("{} Set toolbar icons: {}", THEME_PREFIX, descriptor.getToolbarPropertiesPath());
-            } else {
-                clearJMeterProperty(JMETER_TOOLBAR_ICONS_PROP);
-                logger.info("{} Cleared toolbar icons (using JMeter defaults)", THEME_PREFIX);
-            }
-
-            if (descriptor.getTreeIconPropertiesPath() != null) {
-                setJMeterProperty(JMETER_TREE_ICONS_PROP, descriptor.getTreeIconPropertiesPath());
-                logger.info("{} Set tree icons: {}", THEME_PREFIX, descriptor.getTreeIconPropertiesPath());
-            } else {
-                clearJMeterProperty(JMETER_TREE_ICONS_PROP);
-                logger.info("{} Cleared tree icons (using JMeter defaults)", THEME_PREFIX);
-            }
-
-            for (Window window : Window.getWindows()) {
-                resetComponentStyles(window);
-                SwingUtilities.updateComponentTreeUI(window);
-                window.repaint();
-                if (!descriptor.isIJTheme()) {
-                    repaintAll(window);
-                }
-            }
-            rebuildToolbar();
-
-            PREFS.put(PREF_KEY, themeId);
-            try {
-                PREFS.flush();
-            } catch (java.util.prefs.BackingStoreException bse) {
-                logger.warn("{} Warning: could not flush preferences: {}", THEME_PREFIX, bse.getMessage());
-            }
-
+            install(descriptor);
+            setIconProperties(descriptor);
+            refreshIcons();
+            refreshWindows();
+            save(themeId);
             logger.info("{} Applied theme: {}", THEME_PREFIX, descriptor.getDisplayName());
             return true;
         } catch (Exception e) {
-            logger.error("{} Failed to apply theme '{}': {}", THEME_PREFIX, themeId, e.getMessage());
-            e.printStackTrace();
+            logger.error("{} Failed to apply theme '{}'", THEME_PREFIX, themeId, e);
             return false;
         }
     }
 
-    public static void restoreDefault() {
-        clearJMeterProperty(JMETER_TOOLBAR_ICONS_PROP);
-
-        clearJMeterProperty(JMETER_TREE_ICONS_PROP);
-        if (originalLafClassName != null) {
-            try {
-                javax.swing.UIManager.setLookAndFeel(originalLafClassName);
-                for (Window window : Window.getWindows()) {
-                    resetComponentStyles(window);
-                    SwingUtilities.updateComponentTreeUI(window);
-                    window.repaint();
-                }
-                rebuildToolbar();
-                logger.info("{} Reinstalled original LAF: {}", THEME_PREFIX, originalLafClassName);
-            } catch (Exception e) {
-                logger.error("{} Failed to reinstall original LAF '{}': {}",
-                        THEME_PREFIX, originalLafClassName, e.getMessage());
-            }
-        } else {
-            logger.warn("{} Original LAF was not captured; UI may need a restart to fully revert.",
-                    THEME_PREFIX);
+    public static boolean restoreDefault() {
+        if (isEnhancedUiActive()) {
+            logger.warn("{} Enhanced UI is on. The JMeter theme was not restored.", THEME_PREFIX);
+            return false;
         }
-
-        PREFS.put(PREF_KEY, DEFAULT_THEME);
+        EditorThemes.uninstall();
+        restoreProperty(JMETER_TOOLBAR_ICONS_PROP, originalToolbarIcons);
+        restoreProperty(JMETER_TREE_ICONS_PROP, originalTreeIcons);
+        boolean restored = true;
         try {
-            PREFS.flush();
-        } catch (java.util.prefs.BackingStoreException bse) {
-            logger.warn("{} Warning: could not flush preferences: {}", THEME_PREFIX, bse.getMessage());
+            if (originalLaf != null) {
+                UIManager.setLookAndFeel(originalLaf);
+            }
+            refreshIcons();
+            refreshWindows();
+        } catch (Exception e) {
+            restored = false;
+            logger.error("{} Failed to restore the JMeter look and feel", THEME_PREFIX, e);
         }
-
+        save(DEFAULT_THEME);
         logger.info("{} Restored default JMeter theme.", THEME_PREFIX);
+        return restored;
     }
 
     public static void applyStartupTheme() {
-        String savedTheme = getActiveThemeId();
-        if (DEFAULT_THEME.equals(savedTheme)) {
-            logger.info("{} Default theme selected, skipping Aura theme application.", THEME_PREFIX);
+        ThemeDescriptor descriptor = startupTheme();
+        if (descriptor == null) {
             return;
         }
-        if (themes.containsKey(savedTheme)) {
-            ThemeDescriptor descriptor = themes.get(savedTheme);
-
-            if (descriptor.isPro() && !LicenseGuard.isProLicensed()) {
-                logger.warn("{} Saved theme '{}' is pro but no valid license found. Falling back to default.",
-                        THEME_PREFIX, descriptor.getDisplayName());
-                PREFS.put(PREF_KEY, DEFAULT_THEME);
-                return;
-            }
-
-            try {
-                if (descriptor.isIJTheme()) {
-                    applyIJTheme(descriptor);
-                } else {
-                    ThemeLaf laf = new ThemeLaf(descriptor);
-                    FlatLaf.setup(laf);
-                }
-
-                for (Window window : Window.getWindows()) {
-                    SwingUtilities.updateComponentTreeUI(window);
-                    window.repaint();
-                    if (!descriptor.isIJTheme()) {
-                        repaintAll(window);
-                    }
-                }
-
-                logger.info("{} Startup theme applied: {}", THEME_PREFIX, descriptor.getDisplayName());
-
-                if (descriptor.isDark() && !descriptor.isIJTheme()) {
-                    scheduleDelayedRecolor();
-                }
-            } catch (Exception e) {
-                logger.error("{} Failed to apply startup theme: {}", THEME_PREFIX, e.getMessage());
-            }
+        if (descriptor.isPro() && !LicenseGuard.isProLicensed()) {
+            logger.warn("{} Saved theme '{}' is pro but no valid license found. Falling back to default.",
+                    THEME_PREFIX, descriptor.getDisplayName());
+            restoreDefault();
+            return;
+        }
+        try {
+            install(descriptor);
+            refreshIcons();
+            refreshWindows();
+            logger.info("{} Startup theme applied: {}", THEME_PREFIX, descriptor.getDisplayName());
+        } catch (Exception e) {
+            logger.error("{} Failed to apply startup theme", THEME_PREFIX, e);
         }
     }
 
     public static void setIconPropertiesEarly() {
-        String savedTheme = getActiveThemeId();
-        if (DEFAULT_THEME.equals(savedTheme)) {
-            return;
-        }
-        if (themes.containsKey(savedTheme)) {
-            ThemeDescriptor descriptor = themes.get(savedTheme);
-
-            if (descriptor.getToolbarPropertiesPath() != null) {
-                setJMeterProperty(JMETER_TOOLBAR_ICONS_PROP, descriptor.getToolbarPropertiesPath());
-                logger.info("{} Early set toolbar icons: {}", THEME_PREFIX, descriptor.getToolbarPropertiesPath());
-            }
-
-            if (descriptor.getTreeIconPropertiesPath() != null) {
-                setJMeterProperty(JMETER_TREE_ICONS_PROP, descriptor.getTreeIconPropertiesPath());
-                logger.info("{} Early set tree icons: {}", THEME_PREFIX, descriptor.getTreeIconPropertiesPath());
-            }
+        ThemeDescriptor descriptor = startupTheme();
+        if (descriptor != null) {
+            setIconProperties(descriptor);
         }
     }
 
-    private static void setJMeterProperty(String key, String value) {
-        try {
-            Class<?> jmeterUtils = Class.forName("org.apache.jmeter.util.JMeterUtils");
-            jmeterUtils.getMethod("setProperty", String.class, String.class).invoke(null, key, value);
-        } catch (Exception e) {
-            // Fallback: set system property
-            System.setProperty(key, value);
-        }
-    }
-
-    private static void clearJMeterProperty(String key) {
-        try {
-            Class<?> jmeterUtils = Class.forName("org.apache.jmeter.util.JMeterUtils");
-            java.lang.reflect.Method getPropMethod = jmeterUtils.getMethod("getJMeterProperties");
-            Object props = getPropMethod.invoke(null);
-            if (props instanceof java.util.Properties) {
-                ((java.util.Properties) props).remove(key);
-            }
-        } catch (Exception e) {
-            System.clearProperty(key);
-        }
-    }
-    private static void applyIJTheme(ThemeDescriptor descriptor) throws Exception {
-        String className = descriptor.getLafClass();
-        Class<?> themeClass = Class.forName(className);
-        themeClass.getMethod("setup").invoke(null);
-        logger.info("{} Applied IJ theme via: {}", THEME_PREFIX, className);
-    }
-
-    private static void rebuildToolbar() {
-        try {
-            Class<?> jmeterUtils = Class.forName("org.apache.jmeter.util.JMeterUtils");
-            java.lang.reflect.Method fireMethod = null;
-            for (java.lang.reflect.Method m : jmeterUtils.getMethods()) {
-                if (m.getName().equals("refreshUI")) {
-                    fireMethod = m;
-                    break;
-                }
-            }
-            if (fireMethod != null) {
-                fireMethod.invoke(null);
-            }
-        } catch (Exception e) {
-            logger.error("{} Toolbar will update on restart: {}", THEME_PREFIX, e.getMessage());
-        }
-    }
-
-    private static void resetComponentStyles(java.awt.Container container) {
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JComponent) {
-                javax.swing.JComponent jcomp = (javax.swing.JComponent) comp;
-                jcomp.setBackground(null);
-                jcomp.setForeground(null);
-            }
-            if (comp instanceof java.awt.Container) {
-                resetComponentStyles((java.awt.Container) comp);
-            }
-        }
-    }
-
-    private static void repaintAll(java.awt.Container container) {
-
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JComponent) {
-                javax.swing.JComponent jcomp = (javax.swing.JComponent) comp;
-                jcomp.setOpaque(true);
-
-                if (comp instanceof javax.swing.JEditorPane) {
-                    javax.swing.JEditorPane editorPane = (javax.swing.JEditorPane) comp;
-                    java.awt.Color editorBg = javax.swing.UIManager.getColor("EditorPane.background");
-                    java.awt.Color editorFg = javax.swing.UIManager.getColor("EditorPane.foreground");
-                    if (editorBg != null) {
-                        jcomp.setBackground(editorBg);
-                    }
-
-                    String contentType = editorPane.getContentType();
-                    if ("text/html".equals(contentType)) {
-                        injectDarkThemeCSS(editorPane, editorBg, editorFg);
-                    }
-                } else if (comp instanceof javax.swing.JTextPane) {
-                    java.awt.Color textPaneBg = javax.swing.UIManager.getColor("TextPane.background");
-                    java.awt.Color textPaneFg = javax.swing.UIManager.getColor("TextPane.foreground");
-                    if (textPaneBg != null) {
-                        jcomp.setBackground(textPaneBg);
-                    }
-                    if (textPaneFg != null) {
-                        jcomp.setForeground(textPaneFg);
-                    }
-                } else if (comp instanceof javax.swing.JTextArea || comp instanceof javax.swing.JTextField) {
-                    java.awt.Color textAreaBg = javax.swing.UIManager.getColor("TextArea.background");
-                    java.awt.Color textAreaFg = javax.swing.UIManager.getColor("TextArea.foreground");
-                    if (textAreaBg != null) {
-                        jcomp.setBackground(textAreaBg);
-                    }
-                    if (textAreaFg != null) {
-                        jcomp.setForeground(textAreaFg);
-                    }
-                } else if (comp instanceof javax.swing.JScrollPane) {
-                    java.awt.Color scrollBg = javax.swing.UIManager.getColor("ScrollPane.background");
-                    if (scrollBg != null) {
-                        jcomp.setBackground(scrollBg);
-                    }
-                } else if (comp instanceof javax.swing.JViewport) {
-                    java.awt.Color viewportBg = javax.swing.UIManager.getColor("Viewport.background");
-                    if (viewportBg != null) {
-                        jcomp.setBackground(viewportBg);
-                    }
-                } else if (comp instanceof javax.swing.JSplitPane) {
-                    java.awt.Color splitBg = javax.swing.UIManager.getColor("SplitPane.background");
-                    if (splitBg != null) {
-                        jcomp.setBackground(splitBg);
-                    }
-                } else {
-                    java.awt.Color panelBg = javax.swing.UIManager.getColor("Panel.background");
-                    if (panelBg != null) {
-                        jcomp.setBackground(panelBg);
-                    }
-                }
-            }
-            comp.repaint();
-            if (comp instanceof java.awt.Container) {
-                repaintAll((java.awt.Container) comp);
-            }
-        }
-    }
-
-
-
-    private static void scheduleDelayedRecolor() {
-        javax.swing.Timer timer = new javax.swing.Timer(3000, e -> {
-            java.awt.Color bg = javax.swing.UIManager.getColor("TextArea.background");
-            java.awt.Color fg = javax.swing.UIManager.getColor("TextArea.foreground");
-            if (bg == null || fg == null) return;
-
-            for (Window window : Window.getWindows()) {
-                recolorTextAreasInContainer(window, bg, fg);
-            }
-            logger.info("{} Delayed recolor pass complete.", THEME_PREFIX);
-        });
-        timer.setRepeats(false);
-        timer.start();
-    }
-
-    /**
-     * Recursively find all {@link javax.swing.JTextArea} instances (including RSyntaxTextArea
-     * subclasses) in a container and set their foreground/background. Also checks
-     * {@link javax.swing.JViewport#getView()} to reach components that
-     * {@code getComponents()} may not return (e.g. inside RTextScrollPane).
-     *
-     * <p>For RSyntaxTextArea instances, we additionally update the {@code SyntaxScheme}
-     * via reflection since RSyntaxTextArea ignores {@code setForeground()} and uses its
-     * own per-token-type styling instead.</p>
-     */
-    private static void recolorTextAreasInContainer(java.awt.Container container,
-                                                     java.awt.Color bg, java.awt.Color fg) {
-        for (java.awt.Component comp : container.getComponents()) {
-            if (comp instanceof javax.swing.JTextArea) {
-                applyTextAreaColors((javax.swing.JTextArea) comp, bg, fg);
-            }
-            if (comp instanceof javax.swing.JViewport) {
-                java.awt.Component view = ((javax.swing.JViewport) comp).getView();
-                if (view instanceof javax.swing.JTextArea) {
-                    applyTextAreaColors((javax.swing.JTextArea) view, bg, fg);
-                }
-            }
-            if (comp instanceof java.awt.Container) {
-                recolorTextAreasInContainer((java.awt.Container) comp, bg, fg);
-            }
-        }
-    }
-
-    private static void applyTextAreaColors(javax.swing.JTextArea textArea,
-                                             java.awt.Color bg, java.awt.Color fg) {
-        textArea.setBackground(bg);
-        textArea.setForeground(fg);
-
-        String className = textArea.getClass().getName();
-        if (className.contains("RSyntaxTextArea") || className.contains("JSyntaxTextArea")) {
-            try {
-                java.lang.reflect.Method getScheme = findMethod(textArea.getClass(), "getSyntaxScheme");
-                if (getScheme != null) {
-                    Object scheme = getScheme.invoke(textArea);
-                    java.lang.reflect.Method getStyles = findMethod(scheme.getClass(), "getStyles");
-                    if (getStyles != null) {
-                        Object[] styles = (Object[]) getStyles.invoke(scheme);
-                        for (Object style : styles) {
-                            if (style != null) {
-                                try {
-                                    java.lang.reflect.Field fgField = style.getClass().getField("foreground");
-                                    java.awt.Color currentFg = (java.awt.Color) fgField.get(style);
-                                    if (currentFg != null) {
-                                        double lum = 0.2126 * currentFg.getRed()
-                                                   + 0.7152 * currentFg.getGreen()
-                                                   + 0.0722 * currentFg.getBlue();
-                                        if (lum < 128) {
-                                            fgField.set(style, fg);
-                                        }
-                                    } else {
-                                        fgField.set(style, fg);
-                                    }
-                                } catch (NoSuchFieldException nsfe) {
-                                }
-                            }
-                        }
-                    }
-                    textArea.setCaretColor(fg);
-                    textArea.repaint();
-                }
-            } catch (Exception ex) {
-                logger.error("{} Failed to recolor RSyntaxTextArea: {}", THEME_PREFIX, ex.getMessage());
-            }
-        }
-    }
-
-    /** Find a public no-arg method by name, returning null if not found. */
-    private static java.lang.reflect.Method findMethod(Class<?> clazz, String name) {
-        try {
-            return clazz.getMethod(name);
-        } catch (NoSuchMethodException e) {
+    private static ThemeDescriptor startupTheme() {
+        ThemeDescriptor descriptor = themes.get(getActiveThemeId());
+        if (descriptor != null && enhancedUiStartsWithJMeter()) {
+            logger.info("{} Enhanced UI is on, skipping the saved theme.", THEME_PREFIX);
             return null;
         }
+        return descriptor;
     }
 
+    private static void install(ThemeDescriptor descriptor) throws ReflectiveOperationException,
+            UnsupportedLookAndFeelException {
+        LookAndFeel laf = descriptor.isIJTheme()
+                ? (LookAndFeel) Class.forName(descriptor.getLafClass()).getDeclaredConstructor().newInstance()
+                : new ThemeLaf(descriptor);
+        UIManager.setLookAndFeel(laf);
+        ReadableColors.install(UIManager.getLookAndFeelDefaults());
+        EditorThemes.install(descriptor.isDark());
+    }
 
-    private static void injectDarkThemeCSS(javax.swing.JEditorPane editorPane, java.awt.Color bgColor, java.awt.Color fgColor) {
+    private static void setIconProperties(ThemeDescriptor descriptor) {
+        String toolbar = descriptor.getToolbarPropertiesPath();
+        String tree = descriptor.getTreeIconPropertiesPath();
+        restoreProperty(JMETER_TOOLBAR_ICONS_PROP, toolbar != null ? toolbar : originalToolbarIcons);
+        restoreProperty(JMETER_TREE_ICONS_PROP, tree != null ? tree : originalTreeIcons);
+    }
 
-        try {
-            String html = editorPane.getText();
-            if (html != null && !html.isEmpty()) {
-                if (!html.contains("/* JMeter Studio Dark Theme CSS */")) {
-                    String bgHex = colorToHex(bgColor != null ? bgColor : java.awt.Color.decode("#231d35"));
-                    String fgHex = colorToHex(fgColor != null ? fgColor : java.awt.Color.decode("#e8e0f0"));
-
-                    String darkCSS = "<style type=\"text/css\">\n" +
-                            "/* JMeter Studio Dark Theme CSS */\n" +
-                            "body { background-color: " + bgHex + " !important; color: " + fgHex + " !important; }\n" +
-                            "table { background-color: " + bgHex + " !important; }\n" +
-                            "td, th { background-color: " + bgHex + " !important; color: " + fgHex + " !important; }\n" +
-                            "</style>\n";
-
-                    if (html.contains("<head>")) {
-                        html = html.replace("<head>", "<head>" + darkCSS);
-                        editorPane.setText(html);
-                    } else if (html.contains("<html>")) {
-                        html = html.replace("<html>", "<html><head>" + darkCSS + "</head>");
-                        editorPane.setText(html);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            logger.error("{} Error injecting CSS: {}", THEME_PREFIX, e.getMessage());
+    private static void restoreProperty(String key, String value) {
+        Properties properties = JMeterUtils.getJMeterProperties();
+        if (properties == null) {
+            return;
+        }
+        if (value == null) {
+            properties.remove(key);
+        } else {
+            properties.setProperty(key, value);
         }
     }
 
-    private static String colorToHex(java.awt.Color color) {
-        return String.format("#%02x%02x%02x", color.getRed(), color.getGreen(), color.getBlue());
+    private static void refreshWindows() {
+        GuiPackage gui = GuiPackage.getInstance();
+        if (gui != null) {
+            // Editors that are not on screen refresh when the user opens them.
+            gui.updateUIForHiddenComponents();
+        }
+        for (Window window : Window.getWindows()) {
+            if (window instanceof RootPaneContainer container) {
+                // Unlike a plain Swing refresh, this also reruns JMeter's own component styles.
+                JFactory.updateUi(container.getRootPane());
+            } else {
+                SwingUtilities.updateComponentTreeUI(window);
+            }
+        }
+        EditorThemes.refresh();
+        // Swing's wrapped text keeps the old width on the first layout after a UI swap, so lay out twice.
+        SwingUtilities.invokeLater(ThemeManager::fitWindows);
+        SwingUtilities.invokeLater(ThemeManager::fitWindows);
+    }
+
+    private static void fitWindows() {
+        for (Window window : Window.getWindows()) {
+            narrowWrappedText(window);
+            window.validate();
+            window.repaint();
+        }
+    }
+
+    /** A wrapping text area asks for its current width, so wider theme borders would push the form past the window. */
+    private static void narrowWrappedText(Container container) {
+        for (Component child : container.getComponents()) {
+            if (child instanceof JTextArea area && area.getLineWrap()) {
+                area.setSize(Math.min(area.getWidth(), 200), area.getHeight());
+                // Parents that are already invalid keep a stale cached width unless each one is reset.
+                for (Component parent = area; parent != null; parent = parent.getParent()) {
+                    parent.invalidate();
+                }
+            } else if (child instanceof Container nested) {
+                narrowWrappedText(nested);
+            }
+        }
+    }
+
+    private static void refreshIcons() {
+        GuiPackage gui = GuiPackage.getInstance();
+        if (gui == null) {
+            return;
+        }
+        registerTreeIcons(JMeterUtils.getPropDefault(JMETER_TREE_ICONS_PROP, DEFAULT_TREE_ICONS));
+        refreshToolbarIcons(gui.getMainToolbar());
+    }
+
+    /** Swap icons in place. Rebuilding the toolbar would drop the run clock and buttons added by other plugins. */
+    private static void refreshToolbarIcons(JToolBar toolbar) {
+        if (toolbar == null) {
+            return;
+        }
+        JToolBar template = JMeterToolBar.createToolbar(true);
+        if (template instanceof LocaleChangeListener listener) {
+            JMeterUtils.removeLocaleChangeListener(listener);
+        }
+        Map<String, AbstractButton> source = new HashMap<>();
+        for (Component component : template.getComponents()) {
+            if (component instanceof AbstractButton button) {
+                source.put(button.getActionCommand(), button);
+            }
+        }
+        for (Component component : toolbar.getComponents()) {
+            if (component instanceof AbstractButton button && source.containsKey(button.getActionCommand())) {
+                AbstractButton themed = source.get(button.getActionCommand());
+                button.setIcon(themed.getIcon());
+                button.setPressedIcon(themed.getPressedIcon());
+                button.setDisabledIcon(null);
+            }
+        }
+    }
+
+    /** JMeter only reads tree icons at startup. Register the same mappings again after a switch. */
+    private static void registerTreeIcons(String path) {
+        ClassLoader loader = ThemeManager.class.getClassLoader();
+        String size = JMeterUtils.getPropDefault("jmeter.tree.icons.size", "19x19");
+        Properties icons = JMeterUtils.loadProperties(path);
+        if (icons == null) {
+            return;
+        }
+        for (String component : icons.stringPropertyNames()) {
+            String[] images = icons.getProperty(component).trim().split("\\s+");
+            URL enabled = loader.getResource(images[0].replace("<SIZE>", size));
+            if (enabled != null) {
+                GUIFactory.registerIcon(component, new ImageIcon(enabled));
+            }
+            URL disabled = images.length > 1 ? loader.getResource(images[1].replace("<SIZE>", size)) : null;
+            GUIFactory.registerDisabledIcon(component, disabled == null ? null : new ImageIcon(disabled));
+        }
+    }
+
+    private static void save(String themeId) {
+        PREFS.put(PREF_KEY, themeId);
+        try {
+            PREFS.flush();
+        } catch (BackingStoreException e) {
+            logger.warn("{} Could not save the theme choice: {}", THEME_PREFIX, e.getMessage());
+        }
     }
 }

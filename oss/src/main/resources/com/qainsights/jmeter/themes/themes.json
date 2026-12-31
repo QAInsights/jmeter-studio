@@ -130,5 +130,74 @@
     "lafClass": "com.formdev.flatlaf.intellijthemes.materialthemeuilite.FlatMaterialPalenightIJTheme",
     "dark": true,
     "pro": false
+  },
+  {
+    "id": "latte",
+    "displayName": "Catppuccin Latte",
+    "propertiesPath": "com/qainsights/jmeter/themes/latte/theme.properties",
+    "dark": false,
+    "pro": false
+  },
+  {
+    "id": "frappe",
+    "displayName": "Catppuccin Frapp\u00e9",
+    "propertiesPath": "com/qainsights/jmeter/themes/frappe/theme.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "macchiato",
+    "displayName": "Catppuccin Macchiato",
+    "propertiesPath": "com/qainsights/jmeter/themes/macchiato/theme.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "claude-code-light",
+    "displayName": "Claude Code Light",
+    "propertiesPath": "com/qainsights/jmeter/themes/claude-code-light/theme.properties",
+    "dark": false,
+    "pro": false
+  },
+  {
+    "id": "claude-code-dark",
+    "displayName": "Claude Code Dark",
+    "propertiesPath": "com/qainsights/jmeter/themes/claude-code-dark/theme.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "tokyo-night",
+    "displayName": "Tokyo Night",
+    "propertiesPath": "com/qainsights/jmeter/themes/tokyo-night/theme.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "synthwave",
+    "displayName": "Synthwave '84",
+    "propertiesPath": "com/qainsights/jmeter/themes/synthwave/theme.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "frost-dark",
+    "displayName": "Frost Dark",
+    "propertiesPath": "com/qainsights/jmeter/themes/frost-dark/theme.properties",
+    "iconDir": "com/qainsights/jmeter/themes/frost-dark",
+    "toolbarPropertiesPath": "com/qainsights/jmeter/themes/frost-dark/icons-toolbar.properties",
+    "treeIconPropertiesPath": "com/qainsights/jmeter/themes/frost-dark/icon_frost.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "frost-light",
+    "displayName": "Frost Light",
+    "propertiesPath": "com/qainsights/jmeter/themes/frost-light/theme.properties",
+    "iconDir": "com/qainsights/jmeter/themes/frost-light",
+    "toolbarPropertiesPath": "com/qainsights/jmeter/themes/frost-light/icons-toolbar.properties",
+    "treeIconPropertiesPath": "com/qainsights/jmeter/themes/frost-light/icon_frost.properties",
+    "dark": false,
+    "pro": false
   }
 ]
