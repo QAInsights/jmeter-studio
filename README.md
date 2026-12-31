@@ -8,7 +8,7 @@ A modern, extensible theme engine for Apache JMeter featuring both dark and ligh
 
 - **Aura Dark Theme**: A sleek dark theme with purple accents for comfortable low-light usage
 - **Aura Light Theme**: A clean light theme with purple accents for bright environments
-- **More Free Themes**: Catppuccin, Claude Code, Tokyo Night, Synthwave '84, Nord, Dracula and others
+- **More Free Themes**: Catppuccin, Claude Code, Frost, Tokyo Night, Synthwave '84, Nord, Dracula and others
 - **Custom Icon Sets**: Professionally designed icons for both themes
 - **Seamless Integration**: Works as a JMeter plugin with easy theme switching
 - **Persistent Preferences**: Your theme choice is saved across JMeter sessions

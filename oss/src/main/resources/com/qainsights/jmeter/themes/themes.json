@@ -179,5 +179,25 @@
     "propertiesPath": "com/qainsights/jmeter/themes/synthwave/theme.properties",
     "dark": true,
     "pro": false
+  },
+  {
+    "id": "frost-dark",
+    "displayName": "Frost Dark",
+    "propertiesPath": "com/qainsights/jmeter/themes/frost-dark/theme.properties",
+    "iconDir": "com/qainsights/jmeter/themes/frost-dark",
+    "toolbarPropertiesPath": "com/qainsights/jmeter/themes/frost-dark/icons-toolbar.properties",
+    "treeIconPropertiesPath": "com/qainsights/jmeter/themes/frost-dark/icon_frost.properties",
+    "dark": true,
+    "pro": false
+  },
+  {
+    "id": "frost-light",
+    "displayName": "Frost Light",
+    "propertiesPath": "com/qainsights/jmeter/themes/frost-light/theme.properties",
+    "iconDir": "com/qainsights/jmeter/themes/frost-light",
+    "toolbarPropertiesPath": "com/qainsights/jmeter/themes/frost-light/icons-toolbar.properties",
+    "treeIconPropertiesPath": "com/qainsights/jmeter/themes/frost-light/icon_frost.properties",
+    "dark": false,
+    "pro": false
   }
 ]

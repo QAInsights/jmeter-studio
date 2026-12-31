@@ -64,8 +64,8 @@ class ThemeManagerTest {
 
         Map<String, ThemeDescriptor> themes = ThemeManager.getAvailableThemes();
         // themes.json ships 17 OSS themes
-        assertTrue(themes.size() >= 25,
-                "Expected at least 25 OSS themes but got: " + themes.size());
+        assertTrue(themes.size() >= 27,
+                "Expected at least 27 OSS themes but got: " + themes.size());
     }
 
     @Test
