@@ -1,11 +1,13 @@
 package com.qainsights.jmeter.themes;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
+import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
 import org.fife.ui.rsyntaxtextarea.Theme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.AWTEvent;
@@ -27,6 +29,7 @@ final class EditorThemes {
     private static final Logger logger = LoggerFactory.getLogger(EditorThemes.class);
     private static boolean dark;
     private static boolean installed;
+    private static LookAndFeel studioLook;
 
     // Editors are created when an element is first opened, long after the theme is applied.
     private static final AWTEventListener SHOWN = event -> {
@@ -41,6 +44,7 @@ final class EditorThemes {
 
     static void install(boolean darkTheme) {
         dark = darkTheme;
+        studioLook = UIManager.getLookAndFeel();
         if (!installed) {
             Toolkit.getDefaultToolkit().addAWTEventListener(SHOWN, AWTEvent.HIERARCHY_EVENT_MASK);
             installed = true;
@@ -72,9 +76,10 @@ final class EditorThemes {
     }
 
     // JMeter applies its own syntax theme from the same events. Run after it.
-    private static void later(RSyntaxTextArea editor) {
+    static void later(RSyntaxTextArea editor) {
         SwingUtilities.invokeLater(() -> {
-            if (installed && UIManager.getColor("FeatherWand.accent") == null) {
+            // JMeter's own menu and Feather Wand can replace the look and feel without telling Studio.
+            if (installed && UIManager.getLookAndFeel() == studioLook) {
                 apply(editor, dark);
             }
         });
@@ -95,6 +100,17 @@ final class EditorThemes {
             theme.gutterBackgroundColor = background;
             theme.gutterBorderColor = UIManager.getColor("Component.borderColor");
             theme.lineNumberColor = UIManager.getColor("Label.disabledForeground");
+            for (Style token : theme.scheme.getStyles()) {
+                if (token != null && token.foreground != null) {
+                    token.foreground = ReadableColors.text(token.foreground,
+                            token.background != null ? token.background : background);
+                }
+            }
+            theme.selectionBG = ReadableColors.selection(
+                    UIManager.getColor("TextArea.selectionBackground"), foreground, background);
+            theme.useSelectionFG = true;
+            theme.selectionFG = ReadableColors.text(
+                    UIManager.getColor("TextArea.selectionForeground"), theme.selectionBG);
             // Theme.apply changes token fonts in place. Keep JMeter's shared scheme untouched.
             editor.setSyntaxScheme((SyntaxScheme) editor.getSyntaxScheme().clone());
             theme.apply(editor);

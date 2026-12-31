@@ -36,14 +36,32 @@ final class ReadableColors {
         if (color == null || background == null) {
             return;
         }
+        Color candidate = lift(color, background, minimum);
+        if (candidate != color) {
+            ui.put(key, new ColorUIResource(candidate));
+        }
+    }
+
+    static Color text(Color color, Color background) {
+        return lift(color, background, TEXT);
+    }
+
+    private static Color lift(Color color, Color background, double minimum) {
         Color target = contrast(Color.WHITE, background) >= contrast(Color.BLACK, background) ? Color.WHITE : Color.BLACK;
         Color candidate = color;
         for (int step = 1; step <= 20 && contrast(candidate, background) < minimum; step++) {
             candidate = blend(color, target, step / 20f);
         }
-        if (candidate != color) {
-            ui.put(key, new ColorUIResource(candidate));
+        return candidate;
+    }
+
+    /** Selection fill that stands out from the background it is painted on. */
+    static Color selection(Color color, Color foreground, Color background) {
+        Color candidate = color;
+        for (int step = 1; step <= 20 && contrast(candidate, background) < 1.5; step++) {
+            candidate = blend(color, foreground, step / 20f);
         }
+        return candidate;
     }
 
     private static Color blend(Color from, Color to, float amount) {

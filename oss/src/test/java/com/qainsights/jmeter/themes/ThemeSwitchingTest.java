@@ -1,6 +1,7 @@
 package com.qainsights.jmeter.themes;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
+import org.fife.ui.rsyntaxtextarea.Style;
 import org.fife.ui.rsyntaxtextarea.SyntaxScheme;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,7 +10,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.plaf.metal.MetalLookAndFeel;
 import java.awt.Color;
 import java.util.Collection;
 
@@ -58,6 +61,30 @@ class ThemeSwitchingTest {
         assertEquals(UIManager.getColor("TextArea.background"), editor.getBackground());
         assertEquals(UIManager.getColor("TextArea.foreground"), editor.getForeground());
         assertNotSame(shared, editor.getSyntaxScheme());
+        for (Style token : editor.getSyntaxScheme().getStyles()) {
+            if (token == null || token.foreground == null) continue;
+            Color fill = token.background != null ? token.background : editor.getBackground();
+            assertTrue(ReadableColors.contrast(token.foreground, fill) >= 4.5, token.toString());
+        }
+        assertTrue(ReadableColors.contrast(editor.getSelectionColor(), editor.getBackground()) >= 1.5);
+        assertTrue(ReadableColors.contrast(editor.getSelectedTextColor(), editor.getSelectionColor()) >= 4.5);
+    }
+
+    @Test
+    void leavesEditorsAloneAfterJMeterReplacesTheLookAndFeel() throws Exception {
+        ThemeManager.initialize();
+        activate(ThemeManager.getTheme("aura-dark"));
+        EditorThemes.install(true);
+        try {
+            UIManager.setLookAndFeel(new MetalLookAndFeel());
+            RSyntaxTextArea editor = new RSyntaxTextArea();
+            SyntaxScheme scheme = editor.getSyntaxScheme();
+            EditorThemes.later(editor);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertSame(scheme, editor.getSyntaxScheme());
+        } finally {
+            EditorThemes.uninstall();
+        }
     }
 
     @Test
