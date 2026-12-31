@@ -106,6 +106,11 @@ public final class ThemeManager {
                     List<ThemeDescriptor> descriptors = gson.fromJson(reader, listType);
                     if (descriptors != null) {
                         for (ThemeDescriptor desc : descriptors) {
+                            ThemeDescriptor known = themes.get(desc.getId());
+                            if (desc.isPro() && known != null && !known.isPro()) {
+                                // An older Pro JAR still lists themes that are now free.
+                                continue;
+                            }
                             themes.put(desc.getId(), desc);
                             logger.info("{} Registered theme: {}", THEME_PREFIX, desc.getDisplayName());
                         }

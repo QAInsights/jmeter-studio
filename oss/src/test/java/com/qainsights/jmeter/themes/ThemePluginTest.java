@@ -8,6 +8,10 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.MenuElement;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.metal.MetalLookAndFeel;
+import java.awt.Color;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -159,5 +163,36 @@ class ThemePluginTest {
         // Must have at least: Restore Default + separator + at least one theme
         assertTrue(menuRef.get().getItemCount() > 2,
                 "Theme menu must contain Restore Default, a separator, and at least one theme entry");
+    }
+
+    @Test
+    void testMenu_isHiddenWhileEnhancedUiIsOn() throws Exception {
+        AtomicReference<JMenuItem> menu = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() ->
+                menu.set(plugin.getMenuItemsAtLocation(MenuCreator.MENU_LOCATION.OPTIONS)[0]));
+        assertTrue(menu.get().isVisible());
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                switchLookAndFeel();
+                UIManager.put("FeatherWand.accent", Color.BLUE);
+            });
+            SwingUtilities.invokeAndWait(() -> { });
+            assertFalse(menu.get().isVisible());
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                UIManager.put("FeatherWand.accent", null);
+                switchLookAndFeel();
+            });
+        }
+        SwingUtilities.invokeAndWait(() -> { });
+        assertTrue(menu.get().isVisible());
+    }
+
+    private static void switchLookAndFeel() {
+        try {
+            UIManager.setLookAndFeel(new MetalLookAndFeel());
+        } catch (UnsupportedLookAndFeelException e) {
+            throw new AssertionError(e);
+        }
     }
 }

@@ -12,11 +12,9 @@ import javax.swing.JSeparator;
 import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
-import java.awt.event.ActionEvent;
+import javax.swing.UIManager;
 import java.util.HashMap;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * JMeter plugin entry point. Implements {@link MenuCreator} to add theme items
@@ -27,7 +25,6 @@ import org.slf4j.LoggerFactory;
  */
 public class ThemePlugin implements MenuCreator {
 
-    private static final Logger logger = LoggerFactory.getLogger(ThemePlugin.class);
     private static final String THEME_PREFIX = "JMeter Studio";
     private JMenu themeMenu;
     private final Map<String, JRadioButtonMenuItem> themeItems = new HashMap<>();
@@ -41,6 +38,12 @@ public class ThemePlugin implements MenuCreator {
     public ThemePlugin() {
         SwingUtilities.invokeLater(() -> {
             ThemeManager.applyStartupTheme();
+        });
+        UIManager.addPropertyChangeListener(event -> {
+            if ("lookAndFeel".equals(event.getPropertyName())) {
+                // Enhanced UI marks its look and feel after installing it.
+                SwingUtilities.invokeLater(this::showMenuWhenUsable);
+            }
         });
     }
 
@@ -95,6 +98,10 @@ public class ThemePlugin implements MenuCreator {
             themeMenu.add(item);
         }
 
+        showMenuWhenUsable();
+        if (ThemeManager.getAvailableThemes().values().stream().noneMatch(ThemeDescriptor::isPro)) {
+            return themeMenu;
+        }
         themeMenu.add(new JSeparator());
 
         if (LicenseGuard.isProLicensed()) {
@@ -109,6 +116,13 @@ public class ThemePlugin implements MenuCreator {
         }
 
         return themeMenu;
+    }
+
+    /** Enhanced UI lists these themes in its own Appearance dialog and controls the look and feel while it is on. */
+    private void showMenuWhenUsable() {
+        if (themeMenu != null) {
+            themeMenu.setVisible(!ThemeManager.isEnhancedUiActive());
+        }
     }
 
     private void showActiveTheme() {
@@ -147,10 +161,7 @@ public class ThemePlugin implements MenuCreator {
             return;
         }
 
-        boolean applied = ThemeManager.applyTheme(descriptor.getId());
-        if (applied) {
-            promptRestart(String.format("%s Theme '%s' has been applied.", THEME_PREFIX, descriptor.getDisplayName()));
-        } else {
+        if (!ThemeManager.applyTheme(descriptor.getId())) {
             showActiveTheme();
         }
     }
@@ -199,35 +210,5 @@ public class ThemePlugin implements MenuCreator {
             return;
         }
         ThemeManager.restoreDefault();
-        promptRestart("Default JMeter theme restored.");
-    }
-
-    private void promptRestart(String message) {
-        int result = JOptionPane.showConfirmDialog(null,
-                message + "\n"
-                + "For the best experience, we recommend restarting JMeter.\n\n"
-                + "Restart JMeter now?",
-                "JMeter Studio",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE);
-
-        if (result == JOptionPane.YES_OPTION) {
-            triggerRestart();
-        }
-    }
-
-    private void triggerRestart() {
-        try {
-            Class<?> actionRouter = Class.forName("org.apache.jmeter.gui.action.ActionRouter");
-            Object router = actionRouter.getMethod("getInstance").invoke(null);
-
-            Class<?> actionNames = Class.forName("org.apache.jmeter.gui.action.ActionNames");
-            String restartAction = (String) actionNames.getField("RESTART").get(null);
-
-            ActionEvent restartEvent = new ActionEvent(this, ActionEvent.ACTION_PERFORMED, restartAction);
-            actionRouter.getMethod("doActionNow", ActionEvent.class).invoke(router, restartEvent);
-        } catch (Exception ex) {
-            logger.error("{} Could not trigger restart: {}", THEME_PREFIX, ex.getMessage());
-        }
     }
 }
