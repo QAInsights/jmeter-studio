@@ -68,6 +68,11 @@ public class ThemeLaf extends FlatPropertiesLaf {
         }
         // Without a base, FlatLaf fills every key the theme omits from its light theme.
         props.putIfAbsent("@baseTheme", descriptor.isDark() ? "dark" : "light");
+        // FlatLaf paints a focused box almost white otherwise, which hides a light checkmark.
+        String checked = props.getProperty("CheckBox.icon.selectedBackground");
+        if (checked != null) {
+            props.putIfAbsent("CheckBox.icon.focusedSelectedBackground", checked);
+        }
         return props;
     }
 }

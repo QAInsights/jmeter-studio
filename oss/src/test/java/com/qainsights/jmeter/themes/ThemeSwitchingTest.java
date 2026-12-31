@@ -136,6 +136,18 @@ class ThemeSwitchingTest {
     }
 
     @Test
+    void focusedCheckboxesKeepTheirFill() throws Exception {
+        ThemeManager.initialize();
+        for (ThemeDescriptor theme : ThemeManager.getAvailableThemes().values()) {
+            if (theme.isIJTheme()) {
+                continue;
+            }
+            activate(theme);
+            assertReadable("CheckBox.icon.focusedSelectedBackground", "CheckBox.icon.checkmarkColor", 3);
+        }
+    }
+
+    @Test
     void darkThemesDoNotInheritLightDefaults() {
         ThemeManager.initialize();
         var defaults = new ThemeLaf(ThemeManager.getTheme("aura-dark")).getDefaults();
